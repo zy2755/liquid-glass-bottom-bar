@@ -27,6 +27,7 @@ iOS 26 的 Liquid Glass 底栏 = 一块**实时采样背后内容的玻璃胶囊
 │   └── img/                         演示 GIF 与截图
 ├── android/
 │   ├── sample-app/                  ✅ 可一键运行的完整 Gradle 工程(Android Studio 直接 Run)
+│   ├── haze-demo/                   ✅ Haze 磨砂 + AGSL 整栏折射的可运行工程(含调参面板/滚动彩卡/按压果冻)
 │   ├── compose-backdrop/
 │   │   └── GlassBottomBar.kt        教学级:Kyant0 backdrop 库 30 行配方
 │   └── compose-miuix/               生产级:NPatch 底栏完整源码(GPL-3.0,见目录内 README/LICENSE)
@@ -34,7 +35,8 @@ iOS 26 的 Liquid Glass 底栏 = 一块**实时采样背后内容的玻璃胶囊
 │       ├── liquid/                     Lens / InnerShadow / Vibrancy / CombinedBackdrop
 │       └── miuix/                      animation(DampedDragAnimation/InteractiveHighlight)+ modifier
 ├── web/
-│   └── bottombar-liquid-glass.html  ✅ 自包含演示:双击浏览器直接打开(Chromium)
+│   ├── bottombar-liquid-glass.html  ✅ 自包含演示:双击浏览器直接打开(Chromium)
+│   └── ios26-liquid-glass-tabbar.html ✅ iOS 26 风格整栏液态玻璃演示(折射/滚动收缩/按压果冻/调参)
 └── reference/
     ├── npatch-apk-逆向分析.md       APK 逆向证据链与分析方法论
     ├── 调研报告-LiquidGlass-Android实现方案.md   Android 生态全库调研
@@ -92,6 +94,8 @@ GlassBottomBar(backdrop)                            // 底栏;列表尾部自己
 **④ Android(生产级参考)** —— [`android/compose-miuix/`](android/compose-miuix)(NPatch 同款,GPL-3.0):
 含拖拽跟手指示器(`DampedDragAnimation`)、交互高光、内阴影下陷、光谱色散等完整源码。
 注意:其依赖的 miuix blur 模块未发布 Maven,移植方式见该目录 README;**不要拿它当起点**,先跑 ②。
+
+**⑤ Android(Haze 整栏折射 + 交互)** —— [`android/haze-demo/`](android/haze-demo):Haze 磨砂 + AGSL **整栏**边缘折射、滚动彩卡采样源、滚动让位收缩、按压果冻回弹、实时调参面板;API 33+ 全效果,低版本自动降级磨砂。Web 对应演示见 [`web/ios26-liquid-glass-tabbar.html`](web/ios26-liquid-glass-tabbar.html)。
 
 ## 来源与许可
 

@@ -1,0 +1,498 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>iOS 液态玻璃底栏 Demo</title>
+<style>
+  :root {
+    --bar-blur: 6px;
+    --bar-sat: 180%;
+    --spring: cubic-bezier(.34, 1.56, .64, 1);
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; }
+  body {
+    font-family: -apple-system, "PingFang SC", "Microsoft YaHei", "Segoe UI", sans-serif;
+    background: #0b0b12;
+    color: #fff;
+    overflow: hidden;
+  }
+
+  /* ===== 手机壳（桌面浏览时居中显示，手机上全屏） ===== */
+  .phone {
+    position: relative;
+    width: 100%; height: 100%;
+    max-width: 430px;
+    margin: 0 auto;
+    overflow: hidden;
+    background: #101018;
+  }
+  @media (min-width: 500px) {
+    body { display: flex; align-items: center; justify-content: center; }
+    .phone {
+      height: min(880px, 94vh);
+      border-radius: 44px;
+      box-shadow: 0 0 0 10px #1c1c24, 0 30px 80px rgba(0,0,0,.7);
+    }
+  }
+
+  /* ===== 可滚动内容区 ===== */
+  .scroll {
+    position: absolute; inset: 0;
+    overflow-y: auto;
+    scrollbar-width: none;
+    padding: 110px 16px 140px;
+  }
+  .scroll::-webkit-scrollbar { display: none; }
+
+  .page { display: none; }
+  .page.active { display: block; animation: pageIn .45s ease both; }
+  @keyframes pageIn {
+    from { opacity: 0; transform: translateY(14px); }
+    to   { opacity: 1; transform: none; }
+  }
+
+  .card {
+    border-radius: 24px;
+    padding: 22px;
+    margin-bottom: 16px;
+    min-height: 150px;
+    display: flex; flex-direction: column; justify-content: flex-end;
+    color: #fff;
+    box-shadow: 0 8px 24px rgba(0,0,0,.25);
+  }
+  .card h3 { font-size: 20px; margin-bottom: 6px; text-shadow: 0 1px 8px rgba(0,0,0,.3); }
+  .card p  { font-size: 13px; opacity: .85; }
+  .card.tall { min-height: 230px; }
+
+  /* 鲜艳的渐变卡片：滚动经过底栏时，折射/模糊效果最明显 */
+  .g1 { background: linear-gradient(135deg, #ff6a3d, #ff2d78 55%, #a020f0); }
+  .g2 { background: linear-gradient(160deg, #00c6ff, #0072ff 60%, #4a00e0); }
+  .g3 { background: linear-gradient(135deg, #f7971e, #ffd200); color: #4a3000; }
+  .g3 p { opacity: .7; }
+  .g4 { background: linear-gradient(150deg, #11998e, #38ef7d); }
+  .g5 { background: linear-gradient(135deg, #fc466b, #3f5efb); }
+  .g6 { background: linear-gradient(160deg, #c471f5, #fa71cd); }
+  .g7 { background: linear-gradient(135deg, #0f2027, #2c5364); }
+  .g8 { background: linear-gradient(135deg, #ff512f, #dd2476); }
+
+  .stripes {
+    background: repeating-linear-gradient(45deg,
+      #ff3b30 0 26px, #ff9500 26px 52px, #ffcc00 52px 78px,
+      #34c759 78px 104px, #007aff 104px 130px, #af52de 130px 156px);
+  }
+  .dots {
+    background:
+      radial-gradient(circle at 25% 30%, #ff2d55 0 18%, transparent 19%),
+      radial-gradient(circle at 70% 60%, #5ac8fa 0 22%, transparent 23%),
+      radial-gradient(circle at 45% 85%, #ffd60a 0 15%, transparent 16%),
+      linear-gradient(135deg, #1c1c2e, #3a1c71);
+  }
+
+  /* ===== 玻璃通用分层 =====
+     第1层 backdrop：折射（SVG 位移滤镜，仅 Chromium）
+     第2层 tint：模糊 + 提饱和 + 半透明着色
+     第3层 shine：边缘高光 / 内发光，模拟玻璃厚度 */
+  .glass { position: relative; }
+  .glass > .lg-distort,
+  .glass > .lg-tint,
+  .glass > .lg-shine {
+    position: absolute; inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+  }
+  .lg-distort { backdrop-filter: url(#lg-distortion); -webkit-backdrop-filter: url(#lg-distortion); }
+  .lg-tint {
+    backdrop-filter: blur(var(--bar-blur)) saturate(var(--bar-sat));
+    -webkit-backdrop-filter: blur(var(--bar-blur)) saturate(var(--bar-sat));
+    background: rgba(255,255,255,.14);
+  }
+  .lg-shine {
+    box-shadow:
+      inset 1.5px 1.5px 1px -1px rgba(255,255,255,.9),
+      inset -1px -1px 1px -.5px rgba(255,255,255,.45),
+      inset 0 0 12px 2px rgba(255,255,255,.08),
+      0 8px 32px rgba(0,0,0,.35);
+  }
+  .glass > .lg-content { position: relative; z-index: 1; }
+
+  /* ===== 顶部导航玻璃条 ===== */
+  .navbar {
+    position: absolute; top: 14px; left: 16px; right: 16px;
+    height: 56px; border-radius: 28px;
+    z-index: 10;
+  }
+  .navbar .lg-content {
+    height: 100%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 17px; font-weight: 600;
+    text-shadow: 0 1px 6px rgba(0,0,0,.25);
+  }
+
+  /* ===== 底部液态玻璃标签栏 ===== */
+  .tabbar {
+    position: absolute; bottom: 22px; left: 50%;
+    transform: translateX(-50%);
+    width: min(360px, calc(100% - 40px));
+    height: 66px;
+    border-radius: 33px;
+    z-index: 10;
+    transition: transform .5s var(--spring);
+  }
+  .tabbar.minimized { transform: translateX(-50%) scale(.86) translateY(6px); }
+
+  .tabbar .lg-content {
+    height: 100%;
+    display: flex; align-items: center;
+    padding: 0 8px;
+  }
+
+  /* 滑动的选中玻璃泡 */
+  .indicator {
+    position: absolute;
+    top: 7px; bottom: 7px;
+    border-radius: 26px;
+    background: rgba(255,255,255,.22);
+    box-shadow:
+      inset 1px 1px 1px -.5px rgba(255,255,255,.8),
+      inset -1px -1px 1px -.5px rgba(255,255,255,.3),
+      0 2px 10px rgba(0,0,0,.18);
+    backdrop-filter: blur(2px) brightness(1.15);
+    -webkit-backdrop-filter: blur(2px) brightness(1.15);
+    transition: left .5s var(--spring), width .5s var(--spring);
+    pointer-events: none;
+  }
+
+  .tab {
+    flex: 1;
+    height: 100%;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    gap: 3px;
+    background: none; border: none; cursor: pointer;
+    color: rgba(255,255,255,.75);
+    font-size: 10.5px;
+    font-family: inherit;
+    position: relative; z-index: 1;
+    transition: color .3s;
+  }
+  .tab svg {
+    width: 24px; height: 24px;
+    fill: none; stroke: currentColor;
+    stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round;
+    filter: drop-shadow(0 1px 3px rgba(0,0,0,.3));
+    transition: transform .45s var(--spring);
+  }
+  .tab.active { color: #fff; font-weight: 600; }
+  .tab.active svg { transform: scale(1.12); }
+  .tab.pressed svg { transform: scale(.82); transition-duration: .12s; }
+  .tab span { text-shadow: 0 1px 4px rgba(0,0,0,.3); }
+
+  /* ===== 参数调节面板 ===== */
+  .panel {
+    position: absolute; top: 84px; right: 16px;
+    width: 190px;
+    border-radius: 20px;
+    z-index: 11;
+    font-size: 12px;
+    transition: opacity .3s, transform .3s;
+  }
+  .panel.hidden { opacity: 0; transform: translateY(-8px); pointer-events: none; }
+  .panel .lg-content { padding: 14px 16px; }
+  .panel label { display: block; margin-bottom: 10px; text-shadow: 0 1px 4px rgba(0,0,0,.3); }
+  .panel label:last-child { margin-bottom: 0; }
+  .panel input[type=range] { width: 100%; accent-color: #fff; margin-top: 4px; }
+  .panel .val { float: right; opacity: .8; }
+
+  .panel-toggle {
+    position: absolute; top: 84px; left: 16px;
+    width: 44px; height: 44px; border-radius: 22px;
+    z-index: 11; border: none; cursor: pointer;
+    background: none; color: #fff;
+  }
+  .panel-toggle .lg-content {
+    width: 100%; height: 100%;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .panel-toggle svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+
+  .hint {
+    position: absolute; bottom: 100px; left: 0; right: 0;
+    text-align: center; font-size: 11px;
+    color: rgba(255,255,255,.55);
+    z-index: 9; pointer-events: none;
+    text-shadow: 0 1px 4px rgba(0,0,0,.5);
+  }
+</style>
+</head>
+<body>
+
+<!-- 折射用的 SVG 位移滤镜：feImage 的贴图由 JS 用 canvas 生成（圆角矩形边缘法线图） -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <filter id="lg-distortion" x="0" y="0" width="100%" height="100%" filterUnits="objectBoundingBox" primitiveUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+      <feImage id="lg-map" x="0" y="0" preserveAspectRatio="none" result="map"/>
+      <feDisplacementMap id="lg-disp" in="SourceGraphic" in2="map" scale="60" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+  </defs>
+</svg>
+
+<div class="phone">
+  <div class="scroll" id="scroll">
+
+    <div class="page active" data-page="0">
+      <div class="card tall g1"><h3>液态玻璃 · Liquid Glass</h3><p>向下滚动，让鲜艳的内容从底栏下面流过，观察边缘的折射。</p></div>
+      <div class="card stripes"><h3>彩虹条纹</h3><p>高频图案最能看出透镜畸变</p></div>
+      <div class="card tall g2"><h3>深海蓝</h3><p>玻璃会自动提亮底下的颜色</p></div>
+      <div class="card g3"><h3>琥珀黄</h3><p>亮色背景下高光依然清晰</p></div>
+      <div class="card dots"><h3>彩色光斑</h3><p>模拟照片内容</p></div>
+      <div class="card tall g5"><h3>晚霞</h3><p>试试拖动右上角面板里的「折射强度」</p></div>
+      <div class="card g4"><h3>翡翠绿</h3><p>滚动时底栏还会自动收缩让位</p></div>
+      <div class="card tall g6"><h3>紫罗兰</h3><p>点按标签有果冻弹性动画</p></div>
+    </div>
+
+    <div class="page" data-page="1">
+      <div class="card tall g2"><h3>发现</h3><p>每个标签页都有不同的内容配色。</p></div>
+      <div class="card g4"><h3>本周热门</h3><p>玻璃层始终浮在内容之上</p></div>
+      <div class="card tall dots"><h3>推荐画廊</h3><p>内容保持清晰，只有控件层用玻璃</p></div>
+      <div class="card g8"><h3>新话题</h3><p>这正是 iOS 26 的设计原则</p></div>
+      <div class="card tall stripes"><h3>色彩实验</h3><p>条纹经过底栏边缘时会被「掰弯」</p></div>
+    </div>
+
+    <div class="page" data-page="2">
+      <div class="card g5"><h3>消息</h3><p>切换标签时注意选中的玻璃泡如何滑动过去。</p></div>
+      <div class="card tall g7"><h3>深夜会话</h3><p>暗色内容下玻璃自动变得通透</p></div>
+      <div class="card g3"><h3>群聊通知</h3><p>弹簧曲线 cubic-bezier(.34,1.56,.64,1)</p></div>
+      <div class="card tall g1"><h3>置顶聊天</h3><p>按住标签不松手，图标会被压扁</p></div>
+    </div>
+
+    <div class="page" data-page="3">
+      <div class="card tall g6"><h3>我的</h3><p>这个 demo 是纯 HTML/CSS/JS 单文件，无任何依赖。</p></div>
+      <div class="card g2"><h3>实现原理</h3><p>backdrop-filter 模糊 + SVG feDisplacementMap 边缘折射</p></div>
+      <div class="card tall g4"><h3>兼容性</h3><p>折射层需要 Chrome / Edge；其他浏览器自动退回毛玻璃。</p></div>
+      <div class="card g8"><h3>再滚一滚</h3><p>看看底栏在页面顶部的样子</p></div>
+    </div>
+
+  </div>
+
+  <!-- 顶部导航 -->
+  <div class="navbar glass">
+    <div class="lg-distort"></div><div class="lg-tint"></div><div class="lg-shine"></div>
+    <div class="lg-content" id="navTitle">首页</div>
+  </div>
+
+  <!-- 参数面板开关 -->
+  <button class="panel-toggle glass" id="panelToggle" title="调节玻璃参数">
+    <div class="lg-tint"></div><div class="lg-shine"></div>
+    <div class="lg-content">
+      <svg viewBox="0 0 24 24"><path d="M4 8h10M18 8h2M4 16h2M10 16h10"/><circle cx="16" cy="8" r="2.2"/><circle cx="8" cy="16" r="2.2"/></svg>
+    </div>
+  </button>
+
+  <!-- 参数面板 -->
+  <div class="panel glass hidden" id="panel">
+    <div class="lg-tint"></div><div class="lg-shine"></div>
+    <div class="lg-content">
+      <label>折射强度 <span class="val" id="vDisp">60</span>
+        <input type="range" id="rDisp" min="0" max="140" value="60">
+      </label>
+      <label>模糊 <span class="val" id="vBlur">6px</span>
+        <input type="range" id="rBlur" min="0" max="24" value="6">
+      </label>
+      <label>饱和度 <span class="val" id="vSat">180%</span>
+        <input type="range" id="rSat" min="100" max="300" value="180">
+      </label>
+    </div>
+  </div>
+
+  <div class="hint" id="hint">滚动页面 · 点按标签 · 左上角按钮调节参数</div>
+
+  <!-- 底部标签栏 -->
+  <div class="tabbar glass" id="tabbar">
+    <div class="lg-distort" id="barDistort"></div>
+    <div class="lg-tint"></div>
+    <div class="lg-shine"></div>
+    <div class="indicator" id="indicator"></div>
+    <div class="lg-content">
+      <button class="tab active" data-i="0">
+        <svg viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/></svg>
+        <span>首页</span>
+      </button>
+      <button class="tab" data-i="1">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/></svg>
+        <span>发现</span>
+      </button>
+      <button class="tab" data-i="2">
+        <svg viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-8 8H4l2.2-3.3A8 8 0 1 1 21 12z"/></svg>
+        <span>消息</span>
+      </button>
+      <button class="tab" data-i="3">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5"/></svg>
+        <span>我的</span>
+      </button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  var tabbar   = document.getElementById('tabbar');
+  var indicator = document.getElementById('indicator');
+  var tabs     = Array.prototype.slice.call(document.querySelectorAll('.tab'));
+  var pages    = Array.prototype.slice.call(document.querySelectorAll('.page'));
+  var scroll   = document.getElementById('scroll');
+  var navTitle = document.getElementById('navTitle');
+  var titles   = ['首页', '发现', '消息', '我的'];
+  var feImage  = document.getElementById('lg-map');
+  var feDisp   = document.getElementById('lg-disp');
+  var hint     = document.getElementById('hint');
+
+  /* ---------- 1. 生成折射位移贴图 ----------
+     圆角矩形边缘法线图：中心是中性灰 (128,128)，
+     越靠近边缘，R/G 通道偏离 128 越多，方向指向外侧。
+     feDisplacementMap 按通道值把底下的画面向外「推」，形成透镜感。 */
+  function buildDisplacementMap(w, h, radius, band) {
+    var canvas = document.createElement('canvas');
+    canvas.width = w; canvas.height = h;
+    var ctx = canvas.getContext('2d');
+    var img = ctx.createImageData(w, h);
+    var d = img.data;
+    var cx = w / 2, cy = h / 2;
+    var hw = w / 2, hh = h / 2;
+
+    for (var y = 0; y < h; y++) {
+      for (var x = 0; x < w; x++) {
+        // 圆角矩形的有符号距离场
+        var px = x + 0.5 - cx, py = y + 0.5 - cy;
+        var qx = Math.abs(px) - (hw - radius);
+        var qy = Math.abs(py) - (hh - radius);
+        var ax = Math.max(qx, 0), ay = Math.max(qy, 0);
+        var dist = Math.sqrt(ax * ax + ay * ay) + Math.min(Math.max(qx, qy), 0) - radius;
+        // dist < 0 在形状内部；-dist 即到边缘的距离
+        var edgeDist = -dist;
+        var nx = 0, ny = 0, mag = 0;
+        if (edgeDist >= 0 && edgeDist < band) {
+          mag = 1 - edgeDist / band;
+          mag = mag * mag; // 越靠边畸变越强，过渡更自然
+          if (qx > 0 && qy > 0) {          // 圆角区：法线沿对角
+            var len = Math.sqrt(ax * ax + ay * ay) || 1;
+            nx = (px > 0 ? ax : -ax) / len;
+            ny = (py > 0 ? ay : -ay) / len;
+          } else if (qx > qy) {            // 左右直边
+            nx = px > 0 ? 1 : -1;
+          } else {                         // 上下直边
+            ny = py > 0 ? 1 : -1;
+          }
+        }
+        var i = (y * w + x) * 4;
+        d[i]     = Math.round(128 + nx * mag * 127); // R
+        d[i + 1] = Math.round(128 + ny * mag * 127); // G
+        d[i + 2] = 128;
+        d[i + 3] = 255;
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+    return canvas.toDataURL('image/png');
+  }
+
+  function refreshMap() {
+    var w = Math.round(tabbar.offsetWidth);
+    var h = Math.round(tabbar.offsetHeight);
+    if (!w || !h) return;
+    var url = buildDisplacementMap(w, h, h / 2, Math.min(18, h / 3));
+    feImage.setAttribute('href', url);
+    feImage.setAttribute('width', w);
+    feImage.setAttribute('height', h);
+  }
+
+  // 折射层只在 Chromium（Chrome/Edge）里生效，其他浏览器退回纯毛玻璃
+  var isChromium = !!window.chrome;
+  if (!isChromium) {
+    Array.prototype.forEach.call(document.querySelectorAll('.lg-distort'), function (el) {
+      el.style.display = 'none';
+    });
+  } else {
+    refreshMap();
+  }
+
+  /* ---------- 2. 选中玻璃泡滑动 ---------- */
+  function moveIndicator(tab, animate) {
+    if (!animate) indicator.style.transition = 'none';
+    indicator.style.left  = tab.offsetLeft + 4 + 'px';
+    indicator.style.width = tab.offsetWidth - 8 + 'px';
+    if (!animate) {
+      void indicator.offsetWidth; // 强制回流后再恢复过渡
+      indicator.style.transition = '';
+    }
+  }
+
+  function selectTab(tab) {
+    var i = +tab.dataset.i;
+    tabs.forEach(function (t) { t.classList.toggle('active', t === tab); });
+    pages.forEach(function (p) { p.classList.toggle('active', +p.dataset.page === i); });
+    navTitle.textContent = titles[i];
+    moveIndicator(tab, true);
+    scroll.scrollTop = 0;
+    tabbar.classList.remove('minimized');
+  }
+
+  tabs.forEach(function (tab) {
+    tab.addEventListener('click', function () { selectTab(tab); });
+    // 按压果冻效果
+    tab.addEventListener('pointerdown', function () { tab.classList.add('pressed'); });
+    ['pointerup', 'pointerleave', 'pointercancel'].forEach(function (ev) {
+      tab.addEventListener(ev, function () { tab.classList.remove('pressed'); });
+    });
+  });
+
+  /* ---------- 3. 滚动时底栏收缩（iOS 26 行为） ---------- */
+  var lastTop = 0, ticking = false;
+  scroll.addEventListener('scroll', function () {
+    if (ticking) return;
+    ticking = true;
+    requestAnimationFrame(function () {
+      var top = scroll.scrollTop;
+      if (top > lastTop + 4 && top > 60) tabbar.classList.add('minimized');
+      else if (top < lastTop - 4 || top <= 60) tabbar.classList.remove('minimized');
+      lastTop = top;
+      if (top > 30) hint.style.opacity = '0';
+      ticking = false;
+    });
+  }, { passive: true });
+
+  /* ---------- 4. 参数面板 ---------- */
+  var panel = document.getElementById('panel');
+  document.getElementById('panelToggle').addEventListener('click', function () {
+    panel.classList.toggle('hidden');
+  });
+
+  function bindRange(id, valId, fmt, apply) {
+    var r = document.getElementById(id), v = document.getElementById(valId);
+    r.addEventListener('input', function () {
+      v.textContent = fmt(r.value);
+      apply(+r.value);
+    });
+  }
+  bindRange('rDisp', 'vDisp', function (x) { return x; }, function (x) {
+    feDisp.setAttribute('scale', x);
+  });
+  bindRange('rBlur', 'vBlur', function (x) { return x + 'px'; }, function (x) {
+    document.documentElement.style.setProperty('--bar-blur', x + 'px');
+  });
+  bindRange('rSat', 'vSat', function (x) { return x + '%'; }, function (x) {
+    document.documentElement.style.setProperty('--bar-sat', x + '%');
+  });
+
+  /* ---------- 5. 初始化 ---------- */
+  window.addEventListener('resize', function () {
+    if (isChromium) refreshMap();
+    moveIndicator(document.querySelector('.tab.active'), false);
+  });
+  moveIndicator(tabs[0], false);
+})();
+</script>
+</body>
+</html>
