@@ -123,7 +123,9 @@ adb shell am broadcast -a com.example.liquidglass.TUNE --es save 1     # 写进 
 adb shell am broadcast -a com.example.liquidglass.TUNE --es reset 1    # 回默认
 ```
 
-`GlassTuner` 只在 debug 构建安装(`DemoActivity.onCreate` 里 `GlassTuner.install(this)`),release 包记得去掉。
+`GlassTuner` 只在可调试的包里生效:`install()` 内部先查宿主的 `FLAG_DEBUGGABLE`,
+release 包直接返回、不注册接收器,调用方无需自己判断或删除调用(用 `FLAG_DEBUGGABLE` 而非
+`BuildConfig.DEBUG`,是因为后者反映库自身的构建变体,宿主以 AAR 手动依赖时恒为 false)。
 配置优先级:**XML 属性 → SharedPreferences → 广播热改**,后者覆盖前者,`reset` 清回默认。
 
 配合 [`tools/tune_scan.sh`](../android/view-portable/tools/tune_scan.sh) 做单参数扫描:

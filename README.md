@@ -110,7 +110,8 @@ GlassBottomBar(backdrop)                            // 底栏;列表尾部自己
 (连 AndroidX 都不用),`liquidglass/` 是可直接依赖的 library module:
 `implementation(project(":liquidglass"))`,或 `./gradlew :liquidglass:publishToMavenLocal` 后走 Maven 坐标。
 不想装 Gradle 也行 —— `./build_demo.sh` 只要 JDK + Android SDK 就能出 41KB 的签名 APK。
-适合存量 View 体系,`app:lgb_*` 属性调参,`GlassTuner` 支持 adb 广播热改参数(改一个值不用重编)。
+适合存量 View 体系,`app:lgb_*` 属性调参,`GlassTuner` 支持 adb 广播热改参数(改一个值不用重编,
+内置 debug 守卫,release 包自动失效)。
 捕获原理与参数推导见 [docs/08-Android-View.md](docs/08-Android-View.md)。
 
 ## 来源与许可

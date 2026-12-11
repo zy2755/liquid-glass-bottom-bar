@@ -130,7 +130,8 @@ bar.setSelectedIndex(0, true);             // 首帧直接落位，不走弹簧
 改一个参数只要一条命令，不用重编 APK：
 
 ```bash
-# 装一次（Demo 的 onCreate 里已调 GlassTuner.install(this)；release 包请去掉）
+# 无需手动安装：Demo 的 onCreate 已调 GlassTuner.install(this)
+# install() 内置守卫 —— release 包（不可调试）下自动跳过，不会注册接收器
 adb shell am broadcast -a com.example.liquidglass.TUNE --es key aberration --ef value 1.0
 adb shell am broadcast -a com.example.liquidglass.TUNE --es dump 1      # 回读当前全部值
 adb shell am broadcast -a com.example.liquidglass.TUNE --es save 1      # 持久化到 SharedPreferences

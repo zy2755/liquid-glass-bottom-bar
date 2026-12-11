@@ -15,7 +15,9 @@
  *
  * 改完会 Log.i("LiquidGlassTune", cfg.dump())，脚本据此回读当前值。
  *
- * ⚠️ 只在 debug 构建里装。它注册的是 exported 接收器，release 包里请去掉。
+ * ⚠️ 它注册的是 exported 接收器，只应在可调试的包里有。install() 已内置守卫：
+ *    先查宿主的 FLAG_DEBUGGABLE，release 包（不可调试）直接返回、不注册任何东西，
+ *    所以调用方无需再手动判断或删除调用。
  */
 package com.example.liquidglass;
 
@@ -24,6 +26,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.SharedPreferences;
+import android.content.pm.ApplicationInfo;
 import android.os.Build;
 import android.util.Log;
 
@@ -38,6 +41,10 @@ public final class GlassTuner {
     }
 
     public static void install(Context ctx) {
+        if (!isDebuggable(ctx)) {
+            Log.i(TAG, "skip install: 宿主为 release 构建（不可调试），不注册调参接收器");
+            return;
+        }
         if (sReceiver != null) {
             return;
         }
@@ -141,5 +148,17 @@ public final class GlassTuner {
             case "night":              cfg.night = v != 0f; cfg.autoNight = false; return true;
             default: return false;
         }
+    }
+
+    /**
+     * 宿主 App 是否为可调试构建。
+     *
+     * 用 FLAG_DEBUGGABLE 而非 BuildConfig.DEBUG：后者反映的是「库自己」的构建变体。
+     * 宿主若把 AAR 手动放进 libs/ 依赖，拿到的永远是库的 release 变体，
+     * BuildConfig.DEBUG 恒为 false —— 即使宿主本身是 debug 包也调不了参。
+     * FLAG_DEBUGGABLE 读的是宿主安装包的真实标志，不受依赖方式影响。
+     */
+    private static boolean isDebuggable(Context ctx) {
+        return (ctx.getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0;
     }
 }
