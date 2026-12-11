@@ -1,0 +1,19 @@
+# JitPack 构建配置
+#
+# 不写这个文件 JitPack 会失败,原因有三个:
+#   1. 仓库根目录没有 gradlew —— 工程在 android/view-portable/ 下,得先 cd 进去
+#   2. JitPack 默认用 JDK 8,而 AGP 8.13 要求 JDK 17
+#   3. 镜像里不一定预装 platform 35 / build-tools 35.0.0
+#
+# 产物坐标(JitPack 多模块规则,与 build.gradle.kts 里的 groupId/artifactId 无关):
+#   com.github.zy2755.liquid-glass-bottom-bar:liquidglass:<tag>
+
+jdk:
+  - openjdk17
+
+before_install:
+  - yes | sdkmanager --licenses > /dev/null 2>&1 || true
+  - sdkmanager "platforms;android-35" "build-tools;35.0.0" > /dev/null 2>&1 || true
+
+install:
+  - cd android/view-portable && chmod +x gradlew && ./gradlew :liquidglass:publishToMavenLocal --no-daemon --stacktrace
