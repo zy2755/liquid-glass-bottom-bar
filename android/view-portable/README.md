@@ -93,8 +93,9 @@ dependencies { implementation("com.github.zy2755:liquid-glass-bottom-bar:1.0.0")
 > `app:lgb_*` 在你自己的布局 XML 里能直接补全、直接生效，不只是 Java 类可用；
 > ④manifest 合并无冲突（宿主 `minSdk` 需 ≥ 31）。
 >
-> 想要现成可安装的包，见仓库 [Releases](../../releases)：`liquid-glass-demo-*.apk` 是完整 demo
-> （5 个 tab + 拖拽/按压/夜间），`liquid-glass-bottom-bar-*.aar` 是库本体（不想用 JitPack 时直接下）。
+> 想要现成可安装的包，见 [Releases](https://github.com/zy2755/liquid-glass-bottom-bar/releases)：
+> `liquid-glass-demo-1.0.0.apk` 是完整 demo（5 个 tab + 拖拽/按压/夜间，debug 签名仅供体验），
+> `liquid-glass-bottom-bar-1.0.0.aar` 是库本体（不想用 JitPack 时直接下）。
 
 **C. 完全不引 Gradle：拷源码**
 
