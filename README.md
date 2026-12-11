@@ -10,7 +10,7 @@
 
 iOS 26 的 Liquid Glass 底栏 = 一块**实时采样背后内容的玻璃胶囊**:
 `背景采样 → 提饱和 → 磨砂 → 边缘折射 → 色散 → 表面高光/内阴影 → 交互动效`。
-本仓库给出这条管线在 **Android Compose** 与 **Web** 上的两套完整实现、一份跨平台**参数速查表**、以及**分级降级策略**。
+本仓库给出这条管线在 **Android Compose**、**Android 纯 View** 与 **Web** 上的三套完整实现、一份跨平台**参数速查表**、以及**分级降级策略**。
 
 ## 目录结构
 
@@ -24,10 +24,16 @@ iOS 26 的 Liquid Glass 底栏 = 一块**实时采样背后内容的玻璃胶囊
 │   ├── 05-降级与兼容.md             API 分级 / 浏览器兼容 / 无障碍兜底
 │   ├── 06-厂商实践篇.md             ★ 酷安 v16 逆向 + Kuikly(QQ)/ROM 厂商做法
 │   ├── 07-谱系考.md                 GitHub 液态玻璃项目谱系实测(Kyant0 是枢纽不是源头)
+│   ├── 08-Android-View.md           ★ 纯 View 路线:零依赖捕获原理 + 参数 + 实时调参
 │   └── img/                         演示 GIF 与截图
 ├── android/
 │   ├── sample-app/                  ✅ 可一键运行的完整 Gradle 工程(Android Studio 直接 Run)
 │   ├── haze-demo/                   ✅ Haze 磨砂 + AGSL 整栏折射的可运行工程(含调参面板/滚动彩卡/按压果冻)
+│   ├── view-portable/               ✅ 纯 View 实现:12 个类零依赖,无 Gradle,adb 广播热调参
+│   │   ├── liquidglass/               捕获 + 效果链 + 液滴 + 五路弹簧(Java,minSdk 31)
+│   │   ├── agsl/                      独立 AGSL 着色器(lens / 内阴影 / 高光 / SDF)
+│   │   ├── tools/                     单参数扫描脚本(改值→长按→截图→拼对比长图)
+│   │   └── build_demo.sh              aapt2→javac→d8→zipalign→apksigner 手工打包
 │   ├── compose-backdrop/
 │   │   └── GlassBottomBar.kt        教学级:Kyant0 backdrop 库 30 行配方
 │   └── compose-miuix/               生产级:NPatch 底栏完整源码(GPL-3.0,见目录内 README/LICENSE)
@@ -99,10 +105,17 @@ GlassBottomBar(backdrop)                            // 底栏;列表尾部自己
 
 **⑤ Android(Haze 整栏折射 + 交互)** —— [`android/haze-demo/`](android/haze-demo):Haze 磨砂 + AGSL **整栏**边缘折射、滚动彩卡采样源、滚动让位收缩、按压果冻回弹、实时调参面板;API 33+ 全效果,低版本自动降级磨砂。Web 对应演示见 [`web/ios26-liquid-glass-tabbar.html`](web/ios26-liquid-glass-tabbar.html)。
 
+**⑥ Android(纯 View,零依赖 / 无 Gradle)** —— [`android/view-portable/`](android/view-portable):12 个类、零第三方依赖,
+`./build_demo.sh` 直接出 APK(只要 JDK + Android SDK,不用装 Gradle)。适合存量 View 体系:
+整包拷进项目即可用,`app:lgb_*` 属性调参,`GlassTuner` 支持 adb 广播热改参数(改一个值不用重编)。
+捕获原理与参数推导见 [docs/08-Android-View.md](docs/08-Android-View.md)。
+
 ## 来源与许可
 
 - `android/compose-miuix/` 来自 [7723mod/NPatch](https://github.com/7723mod/NPatch)(GPL-3.0,目录内附 LICENSE),文件头保留原始许可与移植说明;
 - `android/compose-backdrop/` 与 `android/sample-app/` 基于 [Kyant0/AndroidLiquidGlass](https://github.com/Kyant0/AndroidLiquidGlass) API(Apache-2.0)编写;
+- `android/view-portable/` 的 AGSL 着色器与 `android/compose-miuix/liquid/Lens.kt` **同源**(均出自 Kyant0,Apache-2.0),
+  整体装配方式取自 [liuran001/WeChat-LiquidGlass](https://github.com/liuran001/WeChat-LiquidGlass)(MIT),详见 [NOTICE.md](NOTICE.md);
 - Web 演示的折射引擎技术来自 [shuding/liquid-glass](https://github.com/shuding/liquid-glass)(MIT)与 [xiaofangstudio/liquid-glass-web](https://github.com/xiaofangstudio/liquid-glass-web)(MIT);
 - 降级分级与部分标定数值(31/32 模糊 = `0.118 × H`、26–30 静态面板、分数密度 ceil padding)参考
   [allenyelger-hash/LiquidDock](https://github.com/allenyelger-hash/LiquidDock)(Apache-2.0)的公开文档,未复制源码,详见 [NOTICE.md](NOTICE.md);

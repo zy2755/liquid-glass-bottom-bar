@@ -25,6 +25,23 @@
 原创配方,调用 [Kyant0/AndroidLiquidGlass backdrop 库](https://github.com/Kyant0/AndroidLiquidGlass)
 (库本身 Apache-2.0,Maven `io.github.kyant0:backdrop:2.0.1`)。
 
+## android/view-portable/(Apache-2.0 + MIT,详见目录内说明)
+
+纯 View 版实现(12 个类,零第三方依赖,无 Gradle)。来源与 compose 路线**同源但不同载体**:
+
+- **AGSL 圆角矩形 SDF 透镜**(`liquidglass/GlassShaders.java`、`agsl/*.agsl`)来自
+  [Kyant0/AndroidLiquidGlass](https://github.com/Kyant0/AndroidLiquidGlass) 的 Backdrop 库,**Apache-2.0**;
+  与本仓库 `android/compose-miuix/liquid/Lens.kt` 内联的是同一份着色器,不是两套实现;
+- **整体装配方式**(捕获 + 效果链 + 液滴 + 五路弹簧 + 参数值)取自
+  [liuran001/WeChat-LiquidGlass](https://github.com/liuran001/WeChat-LiquidGlass) main 分支(v0.2.3),**MIT**;
+  该原型自身致谢 `sjtt2/HeyBox-LiquidGlass`(MIT)、`tiann/KernelSU` 的 `FloatingBottomBar`、
+  `libxposed/api`(Apache-2.0);
+- **本目录新增**:`LiquidGlassBarLayout.java`(一行接入的容器 API)、`CpuFrost.java`(API<31 兜底)、
+  `DemoActivity.java`、`build_demo.sh`、`tools/` 调参脚本 —— 为本次分析新写。
+
+**使用注意**:再分发时请保留上述归属。逆向目标 `io.github.qqglassnav.replica`(v5.5.6)载荷加密,
+本项目**未直接读取其代码**,只做互操作性研究;`docs/08` 有完整方法说明。
+
 ## web/bottombar-liquid-glass.html(MIT)
 原创文件;折射算法思想来自:
 - [shuding/liquid-glass](https://github.com/shuding/liquid-glass)(MIT)
