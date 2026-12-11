@@ -46,7 +46,11 @@ Row(
 经验值:`lens(refractionHeight≈高度的1/4, refractionAmount≈height的1/2)` 起步再微调;
 `blur 4dp` 底栏够用(太大 → 文字后面一坨糊),可拖动大透镜才用 `2dp` 低模糊 + 强折射(Clear 玻璃风格)。
 
-**限制**:`lens` 依赖 AGSL `RuntimeShader`,需 **API 33+**;API 31/32 只有 `blur`(库自动降级为磨砂)。
+**限制**:`lens` 依赖 AGSL `RuntimeShader`,需 **API 33+**;API 31/32 只有 `blur`(库自动降级为磨砂);
+API 26–30 无系统模糊,退化为静态深色面板 + 画布选中胶囊(见 `android/sample-app` 的 `GlassTier`)。
+
+**版本要求**:`backdrop:2.0.1` 依赖 Compose 1.12,需要 **AGP 9.1+ / compileSdk 37 / Gradle 9.1+**;
+AGP 9 起 Kotlin 支持内置,不要再应用 `org.jetbrains.kotlin.android`,否则构建直接报错。
 
 ## 路线 B:NPatch 生产级(miuix-kmp blur 模块)
 

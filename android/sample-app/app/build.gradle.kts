@@ -1,17 +1,17 @@
 plugins {
     id("com.android.application")
-    id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
 android {
     namespace = "com.example.liquidglassdemo"
-    compileSdk = 35
+    compileSdk = 37
 
     defaultConfig {
         applicationId = "com.example.liquidglassdemo"
-        minSdk = 31
-        targetSdk = 35
+        // 26 起步:33+ 全折射、31/32 磨砂、26-30 静态面板,三档都有可运行路径
+        minSdk = 26
+        targetSdk = 37
         versionCode = 1
         versionName = "1.0"
     }
@@ -55,3 +55,4 @@ dependencies {
     // 完整的 lens 折射效果需要 Android 13 (API 33+) 的 RuntimeShader/AGSL
     implementation("io.github.kyant0:backdrop:2.0.1")
 }
+

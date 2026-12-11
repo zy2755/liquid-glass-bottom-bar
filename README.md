@@ -71,7 +71,8 @@ iOS 26 的 Liquid Glass 底栏 = 一块**实时采样背后内容的玻璃胶囊
 - 动态光:加速度计旋转镜面高光位置(双光源 BloomStroke)。
 
 **4. 降级三板斧**(详见 [docs/05-降级与兼容.md](docs/05-降级与兼容.md)):
-API 33+ 全效果 → API 31+ 磨砂(blur 25dp + 65% tint)→ 更低/无 backdrop 时普通底栏;Web 端仅 Chromium 支持 `backdrop-filter: url(#svg)`,Firefox 自动降级毛玻璃。
+API 33+ 全效果 → 31/32 磨砂(模糊 = `0.118 × 面板高`,黑色 tint 0.24)→ 26–30 静态面板(`#373737` @0.92 + 画布选中胶囊);
+Web 端仅 Chromium 支持 `backdrop-filter: url(#svg)`,Firefox/Safari 自动降级毛玻璃。三档共用同一套选中与手势逻辑。
 
 ## 快速开始
 
@@ -79,9 +80,10 @@ API 33+ 全效果 → API 31+ 磨砂(blur 25dp + 65% tint)→ 更低/无 backdro
 (或直接双击本地文件),滚动页面、点 tab:底栏对背后内容实时折射 + 指示器弹簧切换。
 非 Chromium 自动降级毛玻璃;`prefers-reduced-motion` 下动画自动关闭。
 
-**② Android(一键运行)** —— 用 **Android Studio**(Ladybug+)打开 [`android/sample-app/`](android/sample-app),
-等 Gradle Sync 完成后点 Run(API 33+ 真机/模拟器有完整折射;31/32 自动降级磨砂)。
-依赖只有一个 Maven 包:`io.github.kyant0:backdrop:2.0.1`。
+**② Android(一键运行)** —— 用 **Android Studio**(需支持 AGP 9.1)打开 [`android/sample-app/`](android/sample-app),
+等 Gradle Sync 完成后点 Run。三档自动分流:**33+** 完整折射、**31/32** 磨砂 + 黑色压暗、**26–30** 静态深色面板,
+选中与手势三档完全一致。依赖只有一个 Maven 包:`io.github.kyant0:backdrop:2.0.1`
+(该版本要求 compileSdk 37 / Gradle 9.1+;仓库放在中文路径下也没问题,已设 `android.overridePathCheck`)。
 
 **③ Android(30 行接入自己的工程)** —— 复制 [`android/compose-backdrop/GlassBottomBar.kt`](android/compose-backdrop/GlassBottomBar.kt):
 
@@ -102,4 +104,6 @@ GlassBottomBar(backdrop)                            // 底栏;列表尾部自己
 - `android/compose-miuix/` 来自 [7723mod/NPatch](https://github.com/7723mod/NPatch)(GPL-3.0,目录内附 LICENSE),文件头保留原始许可与移植说明;
 - `android/compose-backdrop/` 与 `android/sample-app/` 基于 [Kyant0/AndroidLiquidGlass](https://github.com/Kyant0/AndroidLiquidGlass) API(Apache-2.0)编写;
 - Web 演示的折射引擎技术来自 [shuding/liquid-glass](https://github.com/shuding/liquid-glass)(MIT)与 [xiaofangstudio/liquid-glass-web](https://github.com/xiaofangstudio/liquid-glass-web)(MIT);
+- 降级分级与部分标定数值(31/32 模糊 = `0.118 × H`、26–30 静态面板、分数密度 ceil padding)参考
+  [allenyelger-hash/LiquidDock](https://github.com/allenyelger-hash/LiquidDock)(Apache-2.0)的公开文档,未复制源码,详见 [NOTICE.md](NOTICE.md);
 - 本仓库原创文档与演示:MIT,**仅适用于未被单独标注许可的文件**(scope 见 [LICENSE](LICENSE) 顶部与 [NOTICE.md](NOTICE.md))。

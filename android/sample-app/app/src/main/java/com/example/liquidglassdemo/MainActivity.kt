@@ -1,12 +1,18 @@
 package com.example.liquidglassdemo
 
+import android.animation.ValueAnimator
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,10 +28,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Search
@@ -43,13 +52,18 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.kyant.backdrop.Backdrop
+import com.kyant.backdrop.backdrops.LayerBackdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.kyant.backdrop.drawBackdrop
@@ -68,18 +82,42 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+/**
+ * 三级渲染能力,与 docs/05 的降级表一一对应:
+ * - FULL   33+  : vibrancy + blur + lens 真折射
+ * - BLUR   31/32: 只有 RenderEffect 模糊,黑色 tint 压暗保证文字可读
+ * - STATIC 26-30: 无系统模糊,静态深色面板 + 画布选中胶囊
+ * 三档共用同一套布局、选中状态与手势路径,降级只换表面,不换交互。
+ */
+private enum class GlassTier {
+    FULL, BLUR, STATIC;
+
+    companion object {
+        fun current(): GlassTier = when {
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU -> FULL
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> BLUR
+            else -> STATIC
+        }
+    }
+}
+
 @Composable
 fun LiquidGlassDemoScreen() {
-    // 背景底色会被一并画进 backdrop，避免玻璃采样到透明像素
-    val backdrop = rememberLayerBackdrop {
-        drawRect(Color(0xFFEFD9FF))
-        drawContent()
+    // 26-30 没有 AGSL/RenderEffect,不登记采样层,免得白跑一遍离屏复制
+    val layerBackdrop: LayerBackdrop? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        // 背景底色会被一并画进 backdrop，避免玻璃采样到透明像素
+        rememberLayerBackdrop {
+            drawRect(Color(0xFFEFD9FF))
+            drawContent()
+        }
+    } else {
+        null
     }
 
     Box(Modifier.fillMaxSize()) {
         Wallpaper(
             Modifier
-                .layerBackdrop(backdrop)
+                .then(if (layerBackdrop != null) Modifier.layerBackdrop(layerBackdrop) else Modifier)
                 .fillMaxSize()
         )
 
@@ -105,8 +143,13 @@ fun LiquidGlassDemoScreen() {
             Spacer(Modifier.height(220.dp))
         }
 
-        DraggableGlassLens(backdrop)
-        GlassBottomBar(backdrop)
+        if (layerBackdrop != null) {
+            DraggableGlassLens(layerBackdrop)
+        }
+        GlassBottomBar(
+            backdrop = layerBackdrop,
+            modifier = Modifier.align(Alignment.BottomCenter)
+        )
     }
 }
 
@@ -212,53 +255,135 @@ fun DraggableGlassLens(backdrop: Backdrop) {
 }
 
 /**
- * 液态玻璃底部导航：vibrancy 提饱和 → blur 磨砂 → lens 边缘折射。
- * 对应 iOS 26 Regular 风格玻璃。
+ * 液态玻璃底部导航（4 槽位标定布局）。
+ *
+ * 表面按 GlassTier 分三档，其余完全一致：
+ * 同一套 Row 布局、同一个 selectedIndex、同一个 selectable 语义与触感反馈。
  */
 @Composable
-fun GlassBottomBar(backdrop: Backdrop) {
-    var selected by remember { mutableIntStateOf(0) }
-    val items = listOf(Icons.Filled.Home to "首页", Icons.Filled.Search to "搜索", Icons.Filled.Person to "我的")
+fun GlassBottomBar(
+    backdrop: Backdrop?,
+    modifier: Modifier = Modifier,
+    selectedIndex: Int = 0,
+    onSelected: (Int) -> Unit = {},
+) {
+    var selected by remember { mutableIntStateOf(selectedIndex) }
+    val tier = remember { GlassTier.current() }
+    val haptics = LocalHapticFeedback.current
+    // 系统关闭动画（开发者选项/无障碍）时直接跳变，不做弹簧与缩放
+    val motionEnabled = remember { ValueAnimator.areAnimatorsEnabled() }
+
+    val items: List<Pair<ImageVector, String>> = listOf(
+        Icons.Filled.Home to "首页",
+        Icons.Filled.Search to "搜索",
+        Icons.Filled.Favorite to "收藏",
+        Icons.Filled.Person to "我的",
+    )
+
+    val height = 64.dp
+    val shape = RoundedCornerShape(height / 2)
+    // 31/32 的模糊半径取面板高度的 0.118 倍（LiquidDock 的实测值），而不是拍脑袋的 25dp
+    val fallbackBlur = 0.118f * height.value
+
+    val surface: Modifier = when (tier) {
+        GlassTier.FULL -> Modifier.drawBackdrop(
+            backdrop = requireNotNull(backdrop) { "FULL tier 需要 backdrop" },
+            shape = { shape },
+            effects = {
+                vibrancy()
+                blur(4f.dp.toPx())
+                lens(
+                    refractionHeight = 16f.dp.toPx(),
+                    refractionAmount = 32f.dp.toPx(),
+                    depthEffect = true,
+                    chromaticAberration = true,
+                )
+            },
+            onDrawSurface = {
+                drawRect(Color.White.copy(alpha = 0.22f))
+                // 顶部边缘高光：一块玻璃有没有"厚度"全靠它
+                drawRect(
+                    brush = Brush.verticalGradient(
+                        colors = listOf(Color.White.copy(alpha = 0.18f), Color.Transparent),
+                        endY = size.height * 0.45f
+                    )
+                )
+            },
+        )
+
+        GlassTier.BLUR -> Modifier.drawBackdrop(
+            backdrop = requireNotNull(backdrop) { "BLUR tier 需要 backdrop" },
+            shape = { shape },
+            effects = { blur(fallbackBlur.dp.toPx()) },
+            onDrawSurface = { drawRect(Color.Black.copy(alpha = 0.24f)) },
+        )
+
+        GlassTier.STATIC -> Modifier
+            .clip(shape)
+            .background(Color(0xFF373737).copy(alpha = 0.92f))
+            .border(BorderStroke(1.dp, Color.White.copy(alpha = 0.08f)), shape)
+    }
 
     Row(
-        Modifier
-            .align(Alignment.BottomCenter)
+        modifier
             .navigationBarsPadding()
             .padding(start = 20.dp, end = 20.dp, bottom = 20.dp)
             .fillMaxWidth()
-            .height(64.dp)
-            .drawBackdrop(
-                backdrop = backdrop,
-                shape = { RoundedCornerShape(32f.dp) },
-                effects = {
-                    vibrancy()
-                    blur(4f.dp.toPx())
-                    lens(
-                        refractionHeight = 16f.dp.toPx(),
-                        refractionAmount = 32f.dp.toPx(),
-                        depthEffect = true,
-                        chromaticAberration = true
-                    )
-                },
-                onDrawSurface = { drawRect(Color.White.copy(alpha = 0.22f)) }
-            ),
-        horizontalArrangement = Arrangement.SpaceAround,
-        verticalAlignment = Alignment.CenterVertically
+            .height(height)
+            .then(surface)
+            .padding(horizontal = 6.dp)
+            .selectableGroup(),
+        horizontalArrangement = Arrangement.SpaceEvenly,
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         items.forEachIndexed { index, (icon, label) ->
             val active = selected == index
-            val contentColor = if (active) Color.White else Color.White.copy(alpha = 0.6f)
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(20f.dp))
-                    .clickable { selected = index }
-                    .padding(horizontal = 18f.dp, vertical = 8f.dp)
+            val emphasis by animateFloatAsState(
+                targetValue = if (active) 1f else 0f,
+                animationSpec = if (motionEnabled) tween(durationMillis = 220) else snap(),
+                label = "tab-emphasis",
+            )
+            val contentColor = when (tier) {
+                GlassTier.STATIC -> if (active) Color.White else Color.White.copy(alpha = 0.62f)
+                else -> if (active) Color.White else Color.White.copy(alpha = 0.6f)
+            }
+
+            Box(
+                Modifier
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(Color.White.copy(alpha = 0.16f * emphasis))
+                    .selectable(
+                        selected = active,
+                        role = Role.Tab,
+                        onClick = {
+                            if (selected != index) {
+                                selected = index
+                                onSelected(index)
+                                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                            }
+                        },
+                    )
+                    .padding(horizontal = 18.dp, vertical = 8.dp),
+                contentAlignment = Alignment.Center,
             ) {
-                Icon(icon, contentDescription = label, tint = contentColor)
-                Text(label, style = TextStyle(color = contentColor, fontSize = 10.sp))
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = contentColor,
+                        modifier = Modifier.size(22.dp),
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = label,
+                        style = TextStyle(
+                            color = contentColor,
+                            fontSize = 10.sp,
+                            fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
+                        ),
+                    )
+                }
             }
         }
     }
 }
-

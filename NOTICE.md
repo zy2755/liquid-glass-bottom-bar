@@ -33,5 +33,12 @@
 ## reference/调研报告-LiquidGlass-Android实现方案.md(MIT)
 前次调研产物,引用了各开源仓库与官方文档,见 reference/sources.md。
 
+## 参数与分级参考(仅思路,未复制代码)
+[allenyelger-hash/LiquidDock](https://github.com/allenyelger-hash/LiquidDock)(Apache-2.0):
+`docs/04` 的"底栏版"位移贴图写法、`docs/05` 的 31–32 模糊半径 `0.118 × H`、26–30 静态面板色值、
+分数密度 `ceil` padding,以及"底座/标签两层采样"的架构描述,参考了该仓库公开的
+`docs/ARCHITECTURE.md`、`docs/COMPATIBILITY.md`、`docs/CALIBRATION.md`。本仓库未复制其源码;
+若后续移植其代码,需按 Apache-2.0 保留版权声明并注明改动。
+
 ## 商标与设计
 "Liquid Glass" 为 Apple Inc. 的设计语言名称,本仓库仅为技术复刻研究,与 Apple 无关。

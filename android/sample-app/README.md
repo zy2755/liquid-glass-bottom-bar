@@ -17,14 +17,16 @@
 
 ## 构建与运行
 
-1. 用 **Android Studio**（Ladybug 或更新）打开本目录，等待 Gradle Sync（会自动下载 Gradle 8.9 与依赖）。
-   - 如提示缺少 `gradle-wrapper.jar`，让 Android Studio 自动修复，或在终端执行 `gradle wrapper`。
-2. 连接 **Android 13 (API 33) 及以上** 的真机或模拟器，点 Run。
-3. 最低 API 31（Android 12L）：可编译运行，但 `lens` 折射依赖 AGSL `RuntimeShader`，
-   在 API 31/32 上库会自动降级（仅磨砂模糊，无折射）。想要完整效果请用 API 33+ 设备。
+1. 用 **Android Studio**(需支持 AGP 9.1)打开本目录,等待 Gradle Sync(自动下载 Gradle 9.3.1 与依赖)。
+   wrapper 三件套(`gradlew`、`gradlew.bat`、`gradle-wrapper.jar`)已随仓库提供,不需要额外修复。
+2. 连接 **Android 8.0(API 26)及以上** 的设备即可运行;想要完整折射请用 **API 33+**。
+3. 降级分三档,选中态与手势完全一致:
+   - **33+**:`vibrancy + blur + lens` 真折射;
+   - **31/32**:只有 RenderEffect 模糊,黑色 tint 0.24 压暗保证白字可读;
+   - **26–30**:静态面板 `#373737` @0.92 + 画布选中胶囊。
 
-- 工具链：JDK 17、AGP 8.7.3、Kotlin 2.1.21、Compose BOM 2024.12.01
-- 若出现 Kotlin metadata 版本报错（库使用了更新的 Kotlin 编译），把 `build.gradle.kts` 里的 Kotlin 版本升到最新稳定版即可。
+- 工具链:JDK 17、AGP **9.1.0**、compileSdk **37**、Kotlin 由 AGP 内置(2.4.x)、Gradle **9.3.1**
+- 注意:`backdrop:2.0.1` 依赖 Compose 1.12,因此不能再停留在 AGP 8.x/compileSdk 35;仓库放在中文路径下时靠 `android.overridePathCheck=true` 放行。
 
 ## 技术原理（五层合成）
 
@@ -43,8 +45,8 @@ iOS 26 的 Liquid Glass 本质是一块"实时采样背后内容的玻璃板"，
 对应 API 层级：
 
 - **API 33+（Android 13）**：AGSL `RuntimeShader` —— 真正的折射/色散/深度模糊（本 demo 的 lens 效果）
-- **API 31+（Android 12）**：`RenderEffect` 模糊 —— 磨砂玻璃
-- 更低版本：只能用"半透明 + 渐变高光"近似，没有真折射
+- **API 31–32（Android 12）**：`RenderEffect` 模糊 —— 磨砂玻璃（模糊半径 = 面板高 × 0.118）
+- **API 26–30**：静态深色面板 + 画布选中胶囊，交互路径与上面两档相同
 
 ## 相关资源（调研结论）
 
