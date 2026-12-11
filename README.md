@@ -1,5 +1,8 @@
 # Liquid Glass Bottom Bar — 底栏液态玻璃跨软件可复用方案
 
+[![Release](https://img.shields.io/github/v/release/zy2755/liquid-glass-bottom-bar?label=release)](https://github.com/zy2755/liquid-glass-bottom-bar/releases/latest)
+[![JitPack](https://jitpack.io/v/zy2755/liquid-glass-bottom-bar.svg)](https://jitpack.io/#zy2755/liquid-glass-bottom-bar)
+
 ![demo](docs/img/demo.gif)
 
 > 上图:Web 演示实时录制 —— 底栏对滚动内容的**真折射**(SVG 位移贴图,非毛玻璃贴图),tab 弹簧切换。
