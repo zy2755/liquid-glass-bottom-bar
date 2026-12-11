@@ -29,11 +29,12 @@ iOS 26 的 Liquid Glass 底栏 = 一块**实时采样背后内容的玻璃胶囊
 ├── android/
 │   ├── sample-app/                  ✅ 可一键运行的完整 Gradle 工程(Android Studio 直接 Run)
 │   ├── haze-demo/                   ✅ Haze 磨砂 + AGSL 整栏折射的可运行工程(含调参面板/滚动彩卡/按压果冻)
-│   ├── view-portable/               ✅ 纯 View 实现:12 个类零依赖,无 Gradle,adb 广播热调参
-│   │   ├── liquidglass/               捕获 + 效果链 + 液滴 + 五路弹簧(Java,minSdk 31)
+│   ├── view-portable/               ✅ 纯 View 实现:12 类零依赖,Gradle 模块 + 手工脚本双路径
+│   │   ├── liquidglass/               library module(可直接 implementation 依赖,minSdk 31)
+│   │   ├── demo/                      可运行 Demo(applicationId 与溯源验证包一致)
 │   │   ├── agsl/                      独立 AGSL 着色器(lens / 内阴影 / 高光 / SDF)
 │   │   ├── tools/                     单参数扫描脚本(改值→长按→截图→拼对比长图)
-│   │   └── build_demo.sh              aapt2→javac→d8→zipalign→apksigner 手工打包
+│   │   └── build_demo.sh              零 Gradle 路径:aapt2→javac→d8→zipalign→apksigner
 │   ├── compose-backdrop/
 │   │   └── GlassBottomBar.kt        教学级:Kyant0 backdrop 库 30 行配方
 │   └── compose-miuix/               生产级:NPatch 底栏完整源码(GPL-3.0,见目录内 README/LICENSE)
@@ -105,9 +106,11 @@ GlassBottomBar(backdrop)                            // 底栏;列表尾部自己
 
 **⑤ Android(Haze 整栏折射 + 交互)** —— [`android/haze-demo/`](android/haze-demo):Haze 磨砂 + AGSL **整栏**边缘折射、滚动彩卡采样源、滚动让位收缩、按压果冻回弹、实时调参面板;API 33+ 全效果,低版本自动降级磨砂。Web 对应演示见 [`web/ios26-liquid-glass-tabbar.html`](web/ios26-liquid-glass-tabbar.html)。
 
-**⑥ Android(纯 View,零依赖 / 无 Gradle)** —— [`android/view-portable/`](android/view-portable):12 个类、零第三方依赖,
-`./build_demo.sh` 直接出 APK(只要 JDK + Android SDK,不用装 Gradle)。适合存量 View 体系:
-整包拷进项目即可用,`app:lgb_*` 属性调参,`GlassTuner` 支持 adb 广播热改参数(改一个值不用重编)。
+**⑥ Android(纯 View,零依赖 / 两种构建)** —— [`android/view-portable/`](android/view-portable):12 个类、零第三方依赖
+(连 AndroidX 都不用),`liquidglass/` 是可直接依赖的 library module:
+`implementation(project(":liquidglass"))`,或 `./gradlew :liquidglass:publishToMavenLocal` 后走 Maven 坐标。
+不想装 Gradle 也行 —— `./build_demo.sh` 只要 JDK + Android SDK 就能出 41KB 的签名 APK。
+适合存量 View 体系,`app:lgb_*` 属性调参,`GlassTuner` 支持 adb 广播热改参数(改一个值不用重编)。
 捕获原理与参数推导见 [docs/08-Android-View.md](docs/08-Android-View.md)。
 
 ## 来源与许可

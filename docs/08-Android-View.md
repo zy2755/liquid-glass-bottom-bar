@@ -1,9 +1,11 @@
 # 08 · Android View:零依赖实现与实时调参
 
 本仓库另外两条 Android 路线都站在 Compose 上([02](02-Android-Compose.md) 的 backdrop 库 / NPatch 生产级)。
-本篇是第三条:**纯 Android View、零第三方依赖、不需要 Gradle**。代码在
-[`android/view-portable/`](../android/view-portable/),12 个类约 2900 行,已用
-`aapt2 → javac → d8 → apksigner` 打出 APK,在 Android 12 模拟器与 Android 17 真机跑通。
+本篇是第三条:**纯 Android View、零第三方依赖**。代码在
+[`android/view-portable/`](../android/view-portable/),是一个独立 Gradle 工程 ——
+`liquidglass/` 为 library module(12 个类约 2900 行),`demo/` 为可运行 Demo。
+已用 Gradle(AGP 8.13 / JDK 17)与 `aapt2 → javac → d8 → apksigner` 两条路径分别编出 AAR 与 APK,
+在 Android 12 模拟器与 Android 17 真机跑通。
 
 适用场景很明确:**存量 View 体系不想引 Compose**,或者**想读源码搞清"实时 backdrop 到底怎么捕获"**。
 如果你是从零起新项目,Compose 路线的接入成本更低,直接用 [02](02-Android-Compose.md) 就行。
@@ -37,10 +39,42 @@ Compose 版靠 `rememberLayerBackdrop` 把内容登记成采样层;View 版没�
 几何全部由 `ViewGeometry` 算 SDF,`LiquidGlassDroplet` 是选中指示器(液滴),`Spring` 是五路独立弹簧,
 `LiquidGlassController` 管选中/拖拽/按压状态机,`LiquidGlassBarLayout` 是"一行接入"的容器外壳。
 
-## 三、参数与默认值(`app:lgb_*`)
+## 三、工程结构:一份源码,两条构建路径
+
+目录按 Gradle 模块规范组织,`liquidglass/` 就是可直接被依赖的 library module:
+
+```
+android/view-portable/            ← 独立 Gradle 工程(自带 settings 与 wrapper)
+├── liquidglass/                  ← library module:12 个类 + attrs.xml
+│   └── src/main/{AndroidManifest.xml, java/com/example/liquidglass/, res/values/attrs.xml}
+├── demo/                         ← application module:DemoActivity
+├── agsl/                         ← 独立 AGSL 着色器(参考件,不参与编译)
+├── tools/                        ← 单参数扫描脚本
+└── build_demo.sh                 ← 零 Gradle 路径:直接出签名 APK
+```
+
+| | Gradle | `build_demo.sh` |
+|---|---|---|
+| 前提 | JDK 17 + Android SDK | 同左,**不需要 Gradle** |
+| 命令 | `./gradlew :demo:installDebug` | `./build_demo.sh` + `adb install -r` |
+| 产物 | AAR + APK | 单个 41KB 签名 APK |
+| 适合 | 日常开发、给别人当依赖、CI | 快速验证、CI 里不想装 Gradle |
+
+两条路径**共用同一份源码**(脚本直接指向 `liquidglass/src/main/java`),不会出现两边不同步。
+零第三方依赖意味着依赖解析过一次后 `--offline` 也能构建。
+
+接入三种方式(同仓 `project(":liquidglass")`、Maven 坐标 `com.github.zy2755:liquid-glass-view`、
+直接拷源码)见 [`view-portable/README.md`](../android/view-portable/README.md)。
+其中 Maven 坐标已配好 `maven-publish`(含 sources jar),推 tag 后 JitPack 可直接出包。
+
+> 一个实操坑:`aapt2` 直接调用时**要求 manifest 里有 `package` 属性**,而 AGP 8 起改用 `namespace`
+> 不再写它。所以 `build_demo.sh` 会在 `build/` 下生成一份临时 manifest 注入 package,
+> 仓库里的原件保持 Gradle 规范 —— 两条路径才能共用一份源码。
+
+## 四、参数与默认值(`app:lgb_*`)
 
 数值单位是 **dp**(组件内部乘 density),也可以写 `"12dp"`,解析器会剥后缀。
-完整清单见 [`res/values/attrs.xml`](../android/view-portable/res/values/attrs.xml),常用项:
+完整清单见 [`attrs.xml`](../android/view-portable/liquidglass/src/main/res/values/attrs.xml),常用项:
 
 | 属性 | 默认 | 含义 | 调参提示 |
 |---|---|---|---|
@@ -66,7 +100,7 @@ Compose 版靠 `rememberLayerBackdrop` 把内容登记成采样层;View 版没�
 > 属性按 **local name** 读取,所以不需要把 `R.styleable` 接进你的包:整包源码拷走即可用,
 > `attrs.xml` 只是给 IDE 补全和 lint 用的。
 
-## 四、降级路径
+## 五、降级路径
 
 | 档位 | 条件 | 表现 |
 |---|---|---|
@@ -78,7 +112,7 @@ Compose 版靠 `rememberLayerBackdrop` 把内容登记成采样层;View 版没�
 三档**共用同一套布局、选中状态和手势路径**,降级只换表面,不换交互——这与 [05](05-降级与兼容.md)
 里 Compose 版的三板斧是同一个原则。
 
-## 五、实时调参:把"手感"变成可搜索的参数
+## 六、实时调参:把"手感"变成可搜索的参数
 
 这套实现最有用的部分不是代码,是**调参基础设施**:改一个参数不用重编 APK。
 
@@ -102,7 +136,7 @@ adb shell am broadcast -a com.example.liquidglass.TUNE --es reset 1    # 回默�
 ④ 拖拽拉丝上限(`stretchLimit`)。
 四格对上,其余参数基本就落在同一组解里。这比"凭感觉调"快得多。
 
-## 六、已知边界
+## 七、已知边界
 
 - **反射依赖 `drawChild`**:它是 `protected`,不是 hidden API,但厂商 ROM 若改写了绘制流程可能失效;
   失效时自动退回 `view.draw(canvas)`,功能不丢、开销上升。
@@ -113,12 +147,13 @@ adb shell am broadcast -a com.example.liquidglass.TUNE --es reset 1    # 回默�
 - **参数取自公开原型 v0.2.3**;样本 v5.5.6 的载荷未解密,可能已有微调。
 - **包名 `com.example.liquidglass` 是示例值**,接入请替换;保留是为了对上已发布验证包的溯源证据。
 
-## 七、选型建议
+## 八、选型建议
 
 | 你的情况 | 走哪条 |
 |---|---|
 | 新项目,愿意上 Compose | [02 路线 A](02-Android-Compose.md):`io.github.kyant0:backdrop`,30 行搞定 |
-| 存量 View 体系,不想引 Compose | **本篇**:整包拷 `liquidglass/`,零依赖 |
+| 存量 View 体系,不想引 Compose | **本篇**:`implementation(project(":liquidglass"))`,零依赖 |
+| 想在别的仓库一行依赖接入 | **本篇**:Maven 坐标 `com.github.zy2755:liquid-glass-view` |
 | 要生产级完整效果(拖拽跟手/交互高光/色散) | [02 路线 B](../android/compose-miuix/)(NPatch 同款,GPL-3.0 注意传染) |
 | 想先看效果再决定 | [Web 演示](../web/bottombar-liquid-glass.html),双击浏览器打开 |
 

@@ -1,4 +1,4 @@
-# 纯 View 版 · 液态玻璃底栏（零依赖 / 无 Gradle）
+# 纯 View 版 · 液态玻璃底栏（零依赖 / Gradle 模块 / 也可无 Gradle 构建）
 
 > 本仓库的**第三条技术路线**。另外两条是 Compose 路线（[`../compose-backdrop/`](../compose-backdrop/)、
 > [`../compose-miuix/`](../compose-miuix/)、[`../haze-demo/`](../haze-demo/)、[`../sample-app/`](../sample-app/)）
@@ -8,7 +8,7 @@
 ## 这份代码解决什么问题
 
 Compose 路线依赖 `io.github.kyant0:backdrop` 或 miuix blur 模块，接入前得先接受 Gradle + Compose 的整套前提。
-这份是**纯 Android View 实现**：12 个类、零第三方依赖、不碰 Gradle，`aapt2 + javac + d8` 手工就能打出 APK。
+这份是**纯 Android View 实现**：12 个类、零第三方依赖、不碰 Compose。
 适合两类场景：
 
 - 存量 View 体系的老项目（Fragment + 自定义 View），不想为了一个底栏引 Compose；
@@ -17,34 +17,79 @@ Compose 路线依赖 `io.github.kyant0:backdrop` 或 miuix blur 模块，接入�
 代码由 `io.github.qqglassnav.replica` v5.5.6 的逆向分析 + `liuran001/WeChat-LiquidGlass` 公开原型整理而来，
 归属与许可见 [`../../NOTICE.md`](../../NOTICE.md)。
 
-## 目录
+## 工程结构
 
-| 路径 | 内容 | 状态 |
-|---|---|---|
-| `liquidglass/` | 纯 View 实现，12 个类，零第三方依赖 | **已编译通过**（javac + android-35） |
-| `demo/DemoActivity.java` | 纯代码 Demo（无 XML、无资源） | 已编译，真机跑通 |
-| `agsl/*.agsl` | 独立 AGSL 着色器（lens / lens_dispersive / inner_shadow / highlight / sdf_common） | 与 Java 常量同源，脚本自动抽取 |
-| `res/values/attrs.xml` | `app:lgb_*` 属性声明（仅供 IDE 补全与 lint，非必需） | 已随 Demo 编译进 APK |
-| `liquidglass/GlassConfig.java` | 实例级配置：XML 属性 → SharedPreferences → adb 广播热改 | 已编译 |
-| `liquidglass/GlassTuner.java` | 调参广播接收器（仅 debug 构建安装） | Android 17 真机验证 |
-| `tools/tune_scan.sh`、`tools/scan_grid.py` | 单参数扫描：改值 → 按住 → 截图 → 拼对比长图 | 已跑通 3 组 |
-| `build_demo.sh` | 无 Gradle 构建：aapt2 → javac → d8 → zip → zipalign → apksigner | 可复跑 |
-| `screenshots/` | 真机证据图（静止/按住/拖拽/落定、API 对比、内容跟踪） | Android 12 模拟器 + Android 17 真机 |
+本目录是一个**独立 Gradle 工程**（自带 `settings.gradle.kts` 与 wrapper），两个模块：
 
-## 构建与运行
-
-只需要 JDK + Android SDK（build-tools + 一个 `android-35` 或更高平台），**不需要 Gradle**：
-
-```bash
-./build_demo.sh
-adb install -r build/liquid-glass-demo.apk
+```
+view-portable/
+├── settings.gradle.kts / build.gradle.kts / gradle.properties / gradlew*
+├── liquidglass/                    ← library module：被依赖的就是它
+│   ├── build.gradle.kts
+│   ├── consumer-rules.pro
+│   └── src/main/
+│       ├── AndroidManifest.xml     （空清单，只承载 AGP 元数据）
+│       ├── java/com/example/liquidglass/*.java     12 个类
+│       └── res/values/attrs.xml    app:lgb_* 属性声明（仅供 IDE 补全/lint）
+├── demo/                           ← application module：可运行 Demo
+│   ├── build.gradle.kts
+│   └── src/main/{AndroidManifest.xml, java/com/example/liquidglass/demo/DemoActivity.java}
+├── agsl/*.agsl                     ← 独立 AGSL 着色器（参考件，不参与编译）
+├── tools/                          ← 单参数扫描脚本
+├── build_demo.sh                   ← 零 Gradle 路径：直接出签名 APK
+└── screenshots/                    ← 真机证据图（静止/按住/拖拽/落定、API 对比、内容跟踪）
 ```
 
-脚本会自动定位 SDK：优先 `ANDROID_HOME` / `ANDROID_SDK_ROOT`，其次 `D:/Program/Android/SDK`、
-`%LOCALAPPDATA%\Android\Sdk`、`~/Android/Sdk`；build-tools 取已装最高版本，平台优先 `android-35`。
-首次运行会自动生成 `debug.keystore`（`CN=Demo`，密码 `android`，已被 `.gitignore` 排除）。
+Gradle 版本：**AGP 8.13.0 + Gradle 8.13 + JDK 17**，`compileSdk 35` / `minSdk 31`，零第三方依赖
+（连 AndroidX 都不需要）。依赖解析过一次之后 `--offline` 也能构建。
 
-## 接入
+## 两条构建路径
+
+| | Gradle（推荐） | `build_demo.sh` |
+|---|---|---|
+| 前提 | JDK 17 + Android SDK | 同左，**不需要 Gradle** |
+| 命令 | `./gradlew :demo:installDebug` | `./build_demo.sh` 然后 `adb install -r build/liquid-glass-demo.apk` |
+| 产物 | `demo/build/outputs/apk/debug/`、`liquidglass/build/outputs/aar/` | `build/liquid-glass-demo.apk`（41KB 单文件） |
+| 适合 | 日常开发、给别人当依赖、CI | 快速验证、不想装 Gradle 的机器 |
+
+两者**共用同一份源码**（脚本直接指向 `liquidglass/src/main/java`），不存在两边不同步的问题。
+`build_demo.sh` 会自动定位 SDK（优先 `ANDROID_HOME` / `ANDROID_SDK_ROOT`，其次常见安装路径），
+build-tools 取已装最高版本，首次运行自动生成 `debug.keystore`（`CN=Demo`，密码 `android`，已被 `.gitignore` 排除）。
+
+## 接入（三种方式）
+
+**A. 同仓 project 依赖**（把 `liquidglass/` 拷进你的工程）
+
+```kotlin
+// settings.gradle.kts
+include(":liquidglass")
+
+// app/build.gradle.kts
+dependencies { implementation(project(":liquidglass")) }
+```
+
+**B. Maven 坐标**（本地仓库或 JitPack）
+
+```bash
+./gradlew :liquidglass:publishToMavenLocal     # 装到 ~/.m2/repository
+```
+
+```kotlin
+dependencies { implementation("com.github.zy2755:liquid-glass-view:1.0.0") }
+```
+
+坐标已在 [`liquidglass/build.gradle.kts`](liquidglass/build.gradle.kts) 里配好
+（`groupId=com.github.zy2755`、`artifactId=liquid-glass-view`，含 sources jar）；推 tag 后 JitPack 可直接出包。
+
+**C. 完全不引 Gradle：拷源码**
+
+把 `liquidglass/src/main/java/com/example/liquidglass/` 整包拷进你的工程即可。
+`res/values/attrs.xml` 是可选的——属性按 **local name** 读取，不需要把 `R.styleable` 接进你的包。
+
+> 包名 `com.example.liquidglass` 是示例值，接入自己的项目请替换；保留它是因为已发布的验证包
+> 就是这个包名，改了就对不上溯源证据。
+
+## 用法
 
 **A. 纯代码**
 
@@ -76,15 +121,6 @@ bar.setSelectedIndex(0, true);             // 首帧直接落位，不走弹簧
     app:lgb_pressedScale="1.393"
     app:lgb_autoNight="true" />
 ```
-
-属性按 local name 读取，**不需要把 `R.styleable` 接进你的包**，整包源码直接拷就能用；
-`res/values/attrs.xml` 只是为了 IDE 补全和 lint。
-
-**C. 做成库模块**：把 `liquidglass/` 放进 `src/main/java/com/example/liquidglass/`、
-`res/values/attrs.xml` 放进 `src/main/res/`，`minSdk 31`，即可 `implementation project(...)`。
-
-> 包名 `com.example.liquidglass` 是示例值，接入自己的项目请替换；保留它是因为已发布的验证包
-> 就是这个包名，改了就对不上溯源证据。
 
 要求：`minSdk 31`（RenderEffect）；`33` 才有折射边缘带与色散。12 以下自动退化为
 `CpuFrost`（需要你在 `LiquidGlassSurface` 外接线，见文档 §降级）。
