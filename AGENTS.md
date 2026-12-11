@@ -113,6 +113,8 @@ python tools/derive-params.py --height <实测高度dp> --xml
 
 ```bash
 bash tools/verify-integration.sh <项目根> --apk <产物路径>
+bash tools/verify-integration.sh <项目根> --build            # 额外验证编译(默认离线, 快)
+bash tools/verify-integration.sh <项目根> --build --online    # 首次构建/依赖未缓存时加
 ```
 
 三层，含义不同：
@@ -124,6 +126,9 @@ bash tools/verify-integration.sh <项目根> --apk <产物路径>
 | L3 视觉 | 真机截图对比 | Agent 通常做不了 → **显式交给人**，不许假装通过 |
 
 **完成定义：`verify-integration.sh` 无 FAIL。** "看起来像了"不算完成。
+
+关于 `--build` 的 WARN：如果输出「依赖未缓存，离线无法验证编译」，那是**环境问题不是代码问题**——
+加 `--online` 重试（需代理可用），**不要**据此去改代码，也**不要**把这条 WARN 改写成 PASS。
 
 ---
 

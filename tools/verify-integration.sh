@@ -9,8 +9,12 @@
 #
 # 用法:
 #   ./verify-integration.sh <项目根>              # L1 + 已有的产物检查
-#   ./verify-integration.sh <项目根> --build      # 额外跑一次编译(慢)
+#   ./verify-integration.sh <项目根> --build      # 额外跑一次编译(慢, 默认离线)
+#   ./verify-integration.sh <项目根> --build --online   # 允许联网拉依赖(首次构建/缓存不全时)
 #   ./verify-integration.sh <项目根> --apk <path> # 指定 APK 做 L2 资源检查
+#
+# 网络: 本脚本自身不联网。只有 --build 会调 gradlew, 且默认 --offline;
+# 离线失败且判定为"依赖未缓存"时报 WARN 而非 FAIL —— 那不是使用者的代码问题。
 #
 # 退出码: 0 无 FAIL / 1 存在 FAIL
 
@@ -19,18 +23,20 @@ set -uo pipefail
 ROOT="${1:-}"
 shift || true
 DO_BUILD=0
+DO_ONLINE=0
 APK_PATH=""
 
 while [ $# -gt 0 ]; do
   case "$1" in
     --build) DO_BUILD=1; shift ;;
+    --online) DO_ONLINE=1; shift ;;
     --apk) APK_PATH="${2:-}"; shift 2 ;;
     *) echo "未知选项: $1" >&2; exit 2 ;;
   esac
 done
 
 if [ -z "$ROOT" ] || [ ! -d "$ROOT" ]; then
-  echo "用法: $0 <项目根目录> [--build] [--apk <路径>]" >&2
+  echo "用法: $0 <项目根目录> [--build [--online]] [--apk <路径>]" >&2
   exit 2
 fi
 
@@ -104,12 +110,31 @@ done <<< "$LAYOUT_FILES"
 # 1.4 可选: 编译
 if [ "$DO_BUILD" -eq 1 ]; then
   if [ -x "$ROOT_ABS/gradlew" ] || [ -f "$ROOT_ABS/gradlew" ]; then
-    info "编译中(可能耗时数分钟)..."
-    if (cd "$ROOT_ABS" && bash ./gradlew :app:compileDebugJavaWithJavac --offline --console=plain -q 2>/dev/null \
-        || cd "$ROOT_ABS" && bash ./gradlew compileDebugJavaWithJavac --offline --console=plain -q 2>/dev/null); then
-      ok "编译通过"
+    info "编译中(可能耗时数分钟, 默认离线)..."
+    BUILD_LOG="${TMPDIR:-/tmp}/lgb-verify-build.$$.log"
+    : > "$BUILD_LOG" 2>/dev/null || BUILD_LOG="/tmp/lgb-verify-build.$$.log"
+
+    if (cd "$ROOT_ABS" && bash ./gradlew :app:compileDebugJavaWithJavac --offline --console=plain -q) > "$BUILD_LOG" 2>&1 \
+       || (cd "$ROOT_ABS" && bash ./gradlew compileDebugJavaWithJavac --offline --console=plain -q) >> "$BUILD_LOG" 2>&1; then
+      ok "编译通过(离线)"
     else
-      bad "编译失败 —— 先修编译, 其余检查无意义"
+      # 关键区分: "依赖没缓存" 与 "代码编不过" 是两件事。
+      # 前者是环境问题, 报 FAIL 会把 Agent 引向改代码的错误方向。
+      if grep -qiE "No cached version|offline mode|Could not resolve|Could not download|not available offline|Failed to resolve" "$BUILD_LOG"; then
+        if [ "$DO_ONLINE" -eq 1 ]; then
+          info "离线失败(依赖未缓存), 按 --online 联网重试..."
+          if (cd "$ROOT_ABS" && bash ./gradlew :app:compileDebugJavaWithJavac --console=plain -q) >> "$BUILD_LOG" 2>&1 \
+             || (cd "$ROOT_ABS" && bash ./gradlew compileDebugJavaWithJavac --console=plain -q) >> "$BUILD_LOG" 2>&1; then
+            ok "编译通过(联网拉取依赖后)"
+          else
+            bad "编译失败(联网重试仍失败) —— 日志: $BUILD_LOG"
+          fi
+        else
+          warn "依赖未缓存, 离线无法验证编译(不是代码问题)。加 --online 允许联网重试"
+        fi
+      else
+        bad "编译失败 —— 先修编译, 其余检查无意义(日志: $BUILD_LOG)"
+      fi
     fi
   else
     warn "未找到 gradlew, 跳过编译"
