@@ -85,6 +85,17 @@ dependencies { implementation("com.github.zy2755:liquid-glass-bottom-bar:1.0.0")
 **刻意与 JitPack 的映射结果同名**，所以本地 `publishToMavenLocal` 和远端拉取是同一个坐标，
 切换只换仓库地址、不用改依赖声明。
 
+> **接入实测（2026-12-11）**：另建空工程、**只配 JitPack 仓库且不配 `mavenLocal()`**，
+> 跑 `:app:assembleDebug` 通过（26s）。证据链：
+> ①依赖真从 jitpack.io 下载（构建前 Gradle 缓存里该坐标为空，构建后出现 aar/module/pom）；
+> ②`dexdump` 从产物 APK 里列出 13 个 `com.example.liquidglass.*` 类（12 个类 + `R`）；
+> ③`aapt2 dump resources` 显示 **38 个 `attr/lgb_*`** 已合并进 APK —— 也就是说
+> `app:lgb_*` 在你自己的布局 XML 里能直接补全、直接生效，不只是 Java 类可用；
+> ④manifest 合并无冲突（宿主 `minSdk` 需 ≥ 31）。
+>
+> 想要现成可安装的包，见仓库 [Releases](../../releases)：`liquid-glass-demo-*.apk` 是完整 demo
+> （5 个 tab + 拖拽/按压/夜间），`liquid-glass-bottom-bar-*.aar` 是库本体（不想用 JitPack 时直接下）。
+
 **C. 完全不引 Gradle：拷源码**
 
 把 `liquidglass/src/main/java/com/example/liquidglass/` 整包拷进你的工程即可。
