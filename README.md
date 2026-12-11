@@ -15,10 +15,18 @@ iOS 26 的 Liquid Glass 底栏 = 一块**实时采样背后内容的玻璃胶囊
 `背景采样 → 提饱和 → 磨砂 → 边缘折射 → 色散 → 表面高光/内阴影 → 交互动效`。
 本仓库给出这条管线在 **Android Compose**、**Android 纯 View** 与 **Web** 上的三套完整实现、一份跨平台**参数速查表**、以及**分级降级策略**。
 
+> **给 AI Agent**：直接读 [AGENTS.md](AGENTS.md) —— 五步改造流程、参数换算公式、可执行的探测/验收脚本都在里面，
+> 不用先啃完 8 篇文档。
+
 ## 目录结构
 
 ```
 ├── README.md                        ← 你在这里:结论总览
+├── AGENTS.md                        ← AI Agent 入口:五步改造流程 + 硬约束 + 完成定义
+├── tools/
+│   ├── probe-target.sh              探测目标工程(技术栈/底栏候选/minSdk),输出 JSON
+│   ├── derive-params.py             按底栏高度换算 lgb_* 参数(含中心平坦区警告)
+│   └── verify-integration.sh        分层验收:静态 → 构建 → 视觉
 ├── docs/
 │   ├── 01-通用架构.md               ★ 五层分层模型 + 底栏特有处理(必读)
 │   ├── 02-Android-Compose.md        NPatch 生产级 & Kyant0 教学级两条路线
