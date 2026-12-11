@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  液态玻璃底栏的可调属性。全部可选，未写的走 GlassParams 默认值。
+  数值单位是 dp（组件内部乘 density），也可以直接写 "12dp"，解析器会剥掉后缀。
+
+  注意：LiquidGlassBarLayout 是按 attribute 的 local name 读取的，所以这里即使
+  不声明 <declare-styleable> 也能工作；保留声明只是为了 IDE 补全与 lint。
+-->
+<resources>
+    <declare-styleable name="LiquidGlassBar">
+        <!-- 几何 -->
+        <attr name="lgb_barHeight" format="float" />
+        <attr name="lgb_bottomOffset" format="float" />
+        <attr name="lgb_sideInset" format="float" />
+        <attr name="lgb_cornerRadius" format="float" />
+        <attr name="lgb_dropletExtra" format="float" />
+        <!-- pill 玻璃 -->
+        <attr name="lgb_refraction" format="float" />
+        <attr name="lgb_blur" format="float" />
+        <attr name="lgb_saturation" format="float" />
+        <attr name="lgb_washAlpha" format="float" />
+        <attr name="lgb_rimAlpha" format="float" />
+        <attr name="lgb_rimWidth" format="float" />
+        <!-- 液滴 -->
+        <attr name="lgb_dropRefraction" format="float" />
+        <attr name="lgb_dropAmountRatio" format="float" />
+        <attr name="lgb_aberration" format="float" />
+        <attr name="lgb_refractionFrac" format="float" />
+        <attr name="lgb_tabZoom" format="float" />
+        <attr name="lgb_innerShadow" format="float" />
+        <attr name="lgb_innerShadowAlpha" format="float" />
+        <attr name="lgb_dropBlur" format="float" />
+        <attr name="lgb_dropSaturation" format="float" />
+        <attr name="lgb_depthEffect" format="boolean" />
+        <!-- 交互与弹簧 -->
+        <attr name="lgb_pressedScale" format="float" />
+        <attr name="lgb_focusScale" format="float" />
+        <attr name="lgb_stretchLimit" format="float" />
+        <attr name="lgb_settleFraction" format="float" />
+        <attr name="lgb_pillGrowth" format="float" />
+        <attr name="lgb_valueDamping" format="float" />
+        <attr name="lgb_valueStiffness" format="float" />
+        <attr name="lgb_velocityDamping" format="float" />
+        <attr name="lgb_velocityStiffness" format="float" />
+        <attr name="lgb_pressDamping" format="float" />
+        <attr name="lgb_pressStiffness" format="float" />
+        <attr name="lgb_scaleXDamping" format="float" />
+        <attr name="lgb_scaleXStiffness" format="float" />
+        <attr name="lgb_scaleYDamping" format="float" />
+        <attr name="lgb_scaleYStiffness" format="float" />
+        <!-- 主题 -->
+        <attr name="lgb_autoNight" format="boolean" />
+        <attr name="lgb_night" format="boolean" />
+    </declare-styleable>
+</resources>

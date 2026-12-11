@@ -1,0 +1,16 @@
+# 构建产物（build_demo.sh 生成，不入库）
+build/
+out/
+*.class
+*.apk
+*.idsig
+*.zip
+
+# 本地签名密钥（脚本首次运行会自动生成 CN=Demo / 密码 android，不要提交）
+debug.keystore
+*.keystore
+*.jks
+
+# 调参扫描输出（screenshots/ 里的证据图需要保留）
+scan_*.png
+__pycache__/

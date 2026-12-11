@@ -1,0 +1,12 @@
+// 从 com.example.liquidglass.GlassShaders 提取；AGSL 需 Android 13+ (RuntimeShader)
+uniform float2 size;
+uniform float radius;
+uniform float blur;
+uniform float alpha;
+half4 main(float2 coord) {
+    float2 halfSize = size * 0.5;
+    float sd = sdRoundedRect(coord - halfSize, halfSize, radius);
+    float t = 1.0 - smoothstep(0.0, blur, -sd);
+    half a = half(alpha * t * t);
+    return half4(0.0, 0.0, 0.0, a);
+}

@@ -1,0 +1,11 @@
+// 从 com.example.liquidglass.GlassShaders 提取；AGSL 需 Android 13+ (RuntimeShader)
+uniform float2 size;
+uniform float alpha;
+uniform float radius;
+uniform float2 position;
+half4 main(float2 coord) {
+    float dist = distance(coord, position);
+    float intensity = smoothstep(radius, radius * 0.5, dist);
+    half a = half(alpha * intensity);
+    return half4(a, a, a, a);
+}
