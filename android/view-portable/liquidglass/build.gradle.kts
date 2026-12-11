@@ -40,13 +40,14 @@ android {
     }
 }
 
-// 发布坐标预留给 JitPack：tag 推上去后即可 implementation("com.github.zy2755:liquid-glass-bottom-bar:<tag>")
-// 本地验证用 ./gradlew :liquidglass:publishToMavenLocal
+// 坐标：com.github.zy2755:liquid-glass-bottom-bar:1.0.0
+// 刻意与 JitPack 的映射结果同名（它按仓库名给单产物项目命名），
+// 这样本地 publishToMavenLocal 和远端拉取用同一个坐标，切换时不用改代码。
 publishing {
     publications {
         create<MavenPublication>("release") {
             groupId = "com.github.zy2755"
-            artifactId = "liquid-glass-view"
+            artifactId = "liquid-glass-bottom-bar"
             version = "1.0.0"
             afterEvaluate { from(components["release"]) }
         }

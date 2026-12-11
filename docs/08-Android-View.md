@@ -63,9 +63,10 @@ android/view-portable/            ← 独立 Gradle 工程(自带 settings 与 w
 两条路径**共用同一份源码**(脚本直接指向 `liquidglass/src/main/java`),不会出现两边不同步。
 零第三方依赖意味着依赖解析过一次后 `--offline` 也能构建。
 
-接入三种方式(同仓 `project(":liquidglass")`、Maven 坐标 `com.github.zy2755:liquid-glass-view`、
+接入三种方式(同仓 `project(":liquidglass")`、Maven 坐标 `com.github.zy2755:liquid-glass-bottom-bar:1.0.0`、
 直接拷源码)见 [`view-portable/README.md`](../android/view-portable/README.md)。
-其中 Maven 坐标已配好 `maven-publish`(含 sources jar),推 tag 后 JitPack 可直接出包。
+坐标已配好 `maven-publish`(含 sources jar),`v1.0.0` tag 已通过 JitPack 构建,
+加 `maven { url = uri("https://jitpack.io") }` 即可拉取。
 
 > 一个实操坑:`aapt2` 直接调用时**要求 manifest 里有 `package` 属性**,而 AGP 8 起改用 `namespace`
 > 不再写它。所以 `build_demo.sh` 会在 `build/` 下生成一份临时 manifest 注入 package,
@@ -155,7 +156,7 @@ release 包直接返回、不注册接收器,调用方无需自己判断或删�
 |---|---|
 | 新项目,愿意上 Compose | [02 路线 A](02-Android-Compose.md):`io.github.kyant0:backdrop`,30 行搞定 |
 | 存量 View 体系,不想引 Compose | **本篇**:`implementation(project(":liquidglass"))`,零依赖 |
-| 想在别的仓库一行依赖接入 | **本篇**:Maven 坐标 `com.github.zy2755:liquid-glass-view` |
+| 想在别的仓库一行依赖接入 | **本篇**:`com.github.zy2755:liquid-glass-bottom-bar:1.0.0`(JitPack) |
 | 要生产级完整效果(拖拽跟手/交互高光/色散) | [02 路线 B](../android/compose-miuix/)(NPatch 同款,GPL-3.0 注意传染) |
 | 想先看效果再决定 | [Web 演示](../web/bottombar-liquid-glass.html),双击浏览器打开 |
 

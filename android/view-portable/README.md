@@ -68,18 +68,22 @@ include(":liquidglass")
 dependencies { implementation(project(":liquidglass")) }
 ```
 
-**B. Maven 坐标**（本地仓库或 JitPack）
+**B. Maven 坐标**（本地仓库或 JitPack，同一个坐标）
 
 ```bash
 ./gradlew :liquidglass:publishToMavenLocal     # 装到 ~/.m2/repository
 ```
 
 ```kotlin
-dependencies { implementation("com.github.zy2755:liquid-glass-view:1.0.0") }
+// 从 JitPack 拉（v1.0.0 tag 已构建通过）
+repositories { maven { url = uri("https://jitpack.io") } }
+dependencies { implementation("com.github.zy2755:liquid-glass-bottom-bar:1.0.0") }
 ```
 
-坐标已在 [`liquidglass/build.gradle.kts`](liquidglass/build.gradle.kts) 里配好
-（`groupId=com.github.zy2755`、`artifactId=liquid-glass-view`，含 sources jar）；推 tag 后 JitPack 可直接出包。
+坐标在 [`liquidglass/build.gradle.kts`](liquidglass/build.gradle.kts) 里配好
+（`groupId=com.github.zy2755`、`artifactId=liquid-glass-bottom-bar`，含 sources jar）。
+**刻意与 JitPack 的映射结果同名**，所以本地 `publishToMavenLocal` 和远端拉取是同一个坐标，
+切换只换仓库地址、不用改依赖声明。
 
 **C. 完全不引 Gradle：拷源码**
 

@@ -5,8 +5,11 @@
 #   2. JitPack 默认用 JDK 8,而 AGP 8.13 要求 JDK 17
 #   3. 镜像里不一定预装 platform 35 / build-tools 35.0.0
 #
-# 产物坐标(JitPack 多模块规则,与 build.gradle.kts 里的 groupId/artifactId 无关):
-#   com.github.zy2755.liquid-glass-bottom-bar:liquidglass:<tag>
+# 产物坐标(JitPack 按仓库名映射,2026-12-11 实测):
+#   com.github.zy2755:liquid-glass-bottom-bar:1.0.0
+# 只 publish 了 liquidglass 一个模块,故按单产物项目命名。
+# 若将来 demo 也应用 maven-publish,坐标会变成
+#   com.github.zy2755.liquid-glass-bottom-bar:<module>:<tag>
 
 jdk:
   - openjdk17
