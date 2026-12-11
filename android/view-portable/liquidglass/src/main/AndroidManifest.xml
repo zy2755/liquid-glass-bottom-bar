@@ -1,0 +1,3 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 库模块清单：不声明任何组件，只用于打包 AGP 需要的元数据 -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" />

@@ -29,23 +29,42 @@ echo "platform = $PLATFORM"
 OUT=build
 KEY=debug.keystore
 
+# 源码按 Gradle 模块布局存放，脚本与 Gradle 共用同一份源码（不复制、不改包名）
+SRC_LIB=liquidglass/src/main/java/com/example/liquidglass
+SRC_DEMO=demo/src/main/java/com/example/liquidglass/demo
+SRC_RES=liquidglass/src/main/res
+MANIFEST=demo/src/main/AndroidManifest.xml
+
 mkdir -p "$OUT/dex" "$OUT/classes"
 rm -rf "$OUT/classes"/* 2>/dev/null || true
 
 echo "[1/6] aapt2 compile + link"
-if [ -d res ]; then
-  "$BT/aapt2.exe" compile --dir res -o "$OUT/res.zip"
+# Gradle 8 起用 namespace 取代 manifest 里的 package 属性，但直接调 aapt2 时它必须要 package。
+# 所以这里生成一份临时 manifest（只多一个 package），仓库里的原件保持 Gradle 规范。
+TMP_MANIFEST="$OUT/AndroidManifest.xml"
+python - "$MANIFEST" "$TMP_MANIFEST" <<'PY'
+import sys, re
+src, dst = sys.argv[1], sys.argv[2]
+xml = open(src, encoding="utf-8").read()
+if 'package=' not in xml.split('>', 1)[0]:
+    xml = re.sub(r'<manifest\b',
+                 '<manifest package="com.example.liquidglass.demo"', xml, count=1)
+open(dst, 'w', encoding='utf-8').write(xml)
+print('   manifest package injected ->', dst)
+PY
+if [ -d "$SRC_RES" ]; then
+  "$BT/aapt2.exe" compile --dir "$SRC_RES" -o "$OUT/res.zip"
   RESARGS=("$OUT/res.zip")        # 位置参数 = 本包自己的资源；-R 是 overlay，新增资源会报错
 else
   RESARGS=()
 fi
-"$BT/aapt2.exe" link -o "$OUT/base.apk" -I "$PLATFORM" --manifest AndroidManifest.xml \
-  "${RESARGS[@]}" --min-sdk-version 31 --target-sdk-version 34 \
+"$BT/aapt2.exe" link -o "$OUT/base.apk" -I "$PLATFORM" --manifest "$TMP_MANIFEST" \
+  "${RESARGS[@]}" --min-sdk-version 31 --target-sdk-version 35 \
   --version-code 1 --version-name 1.0
 
 echo "[2/6] javac"
 javac -nowarn -encoding UTF-8 -classpath "$PLATFORM" -d "$OUT/classes" \
-  liquidglass/*.java demo/*.java
+  "$SRC_LIB"/*.java "$SRC_DEMO"/*.java
 
 echo "[3/6] d8"
 "$BT/d8.bat" --min-api 31 --lib "$PLATFORM" --output "$OUT/dex" \
